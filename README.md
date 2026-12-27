@@ -2,6 +2,8 @@
 
 Báo giá, hợp đồng và **một báo cáo công việc chung cho cả đội mỗi ngày**. Giao diện và phần xử lý đều dùng JavaScript/Node.js. Dữ liệu JSON nằm ngay trong project. Không cần Python, tài khoản hoặc đưa web lên hosting.
 
+**Gói đầy đủ để chuyển máy:** tải [thoviet-BG-full.zip](downloads/thoviet-BG-full.zip). Gói gồm mã nguồn, bản chạy `dist`, mẫu tài liệu, dữ liệu và bản sao lưu, tài liệu đã xuất cùng gói `release` tại thời điểm đóng gói; không chứa `node_modules` hoặc lịch sử Git. Giải nén toàn bộ, cài Node.js 22 trở lên rồi mở `Chay_ThoViet.cmd` trên Windows hoặc chạy `sh start.sh` trên macOS/Linux. Cài thêm LibreOffice nếu cần xuất PDF trực tiếp. Gói ZIP là bản chụp tại thời điểm tạo, không tự cập nhật theo các thay đổi về sau.
+
 **Triển khai server miễn phí:** đã có Docker, LibreOffice, HTTPS qua Caddy, mật khẩu truy cập và volume lưu dữ liệu. Xem [hướng dẫn triển khai](HUONG_DAN_DEPLOY.md). Tạo gói để đưa lên server bằng `npm run package:server`; gói không chứa hồ sơ khách hàng hoặc `.env`.
 
 ## Chạy trên Windows
