@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thợ Việt Local JS — Bắt đầu</title>
+<style>
+    body {
+        margin: 0;
+        background: #f3f6f3;
+        color: #20382c;
+        font: 16px/1.7 'Segoe UI', Arial, sans-serif
+    }
+
+    main {
+        max-width: 900px;
+        margin: 45px auto;
+        padding: 0 24px 50px
+    }
+
+    .tag {
+        color: #14563f;
+        font-size: 13px;
+        letter-spacing: 2px;
+        font-weight: 700
+    }
+
+    h1 {
+        font-size: 38px;
+        line-height: 1.2;
+        margin: 17px 0
+    }
+
+    h2 {
+        font-size: 23px;
+        margin: 0 0 14px
+    }
+
+    .lead {
+        font-size: 18px;
+        color: #65776b
+    }
+
+    section {
+        background: white;
+        border: 1px solid #dae5dc;
+        border-radius: 15px;
+        padding: 28px;
+        margin: 22px 0
+    }
+
+    li {
+        margin: 12px 0
+    }
+
+    a {
+        color: #14563f
+    }
+
+    code {
+        background: #edf3ee;
+        padding: 3px 6px;
+        border-radius: 5px
+    }
+
+    .note {
+        background: #fff9dd;
+        border-left: 4px solid #d6b93e;
+        padding: 12px 18px
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 15px
+    }
+
+    th,
+    td {
+        padding: 12px 8px;
+        border-bottom: 1px solid #e0e8e1;
+        text-align: left;
+        vertical-align: top
+    }
+
+    footer {
+        font-size: 14px;
+        color: #6a7b6e
+    }
+
+    @media(max-width:600px) {
+        main {
+            margin-top: 25px;
+            padding: 0 18px
+        }
+
+        h1 {
+            font-size: 29px
+        }
+
+        section {
+            padding: 22px
+        }
+    }
+</style>
+<main>
+    <div class="tag">THỢ VIỆT · JAVASCRIPT LOCAL 2.0</div>
+    <h1>Hồ sơ công trình.<br>Báo cáo chung mỗi ngày.</h1>
+    <p class="lead">Báo giá, hợp đồng và công việc của cả đội trong một ứng dụng chạy trên máy của bạn.</p>
+    <section>
+        <h2>Mở lần đầu</h2>
+        <ol>
+            <li>Giải nén toàn bộ thư mục <b>ThoViet_Local_JS</b>.</li>
+            <li>Cài <a href="https://nodejs.org/">Node.js 22 trở lên</a> nếu máy chưa có.</li>
+            <li>Cài <a href="https://www.libreoffice.org/download/download-libreoffice/">LibreOffice</a> để xuất PDF
+                ngay trong web. Các tệp Excel vẫn mở bằng WPS.</li>
+            <li>Nhấp đúp <b>Chay_ThoViet.cmd</b>. Web tự mở tại <code>http://127.0.0.1:8765</code>.</li>
+        </ol>
+        <p class="note">Bản chạy và thư viện JavaScript đã được gộp sẵn. Không cần Python hay npm install để sử dụng
+            bình thường. Giữ cửa sổ chạy mở trong lúc làm việc; nhấn Ctrl+C khi xong.</p>
+    </section>
+    <section>
+        <h2>Các phần chính</h2>
+        <table>
+            <tr>
+                <th>Mục</th>
+                <th>Cách dùng</th>
+            </tr>
+            <tr>
+                <td>Nhập mẫu</td>
+                <td>Mẫu tài liệu → Nhập mẫu từ máy tính → chọn XLS, XLSX hoặc DOCX → Đọc và kiểm tra mẫu → Lưu mẫu. Excel lấy hạng mục vào form Thợ Việt. Với Word, đánh dấu chữ cần thay hoặc dùng mã như {{khach_hang}}.</td>
+            </tr>
+            <tr>
+                <td>Tra cứu</td>
+                <td>Chọn tháng hoặc khoảng ngày lập, tìm khách hàng và lọc trạng thái. Hồ sơ hiển thị 25 dòng mỗi trang. File xuất được chia theo loại hồ sơ, năm và tháng trong thư mục exports.</td>
+            </tr>
+            <tr>
+                <td>Báo giá</td>
+                <td>Chọn mẫu 510, nén thử xì hoặc bảo trì. Điền nội dung → Lưu → Xem bản in → PDF / Excel cho WPS.</td>
+            </tr>
+            <tr>
+                <td>Hợp đồng</td>
+                <td>Lập từ báo giá. Bổ sung pháp nhân, lịch, đầu mối và bảo hành. Điều khoản cố định giữ theo mẫu; phạm
+                    vi và bảng giá lấy từ báo giá.</td>
+            </tr>
+            <tr>
+                <td>Báo cáo ngày</td>
+                <td>Mỗi ngày một báo cáo chung cho cả đội. Thêm từng công trình, thợ, tiến độ, nội dung đã làm, vật tư,
+                    chi phí, tiền đã thu, vướng mắc và kế hoạch ngày mai.</td>
+            </tr>
+        </table>
+        <p>Báo cáo xuất được <b>PDF / Word / Excel</b>. Có thể lọc khoảng ngày để xuất Excel tổng hợp. Nếu ngày đã có
+            báo cáo, ứng dụng mở lại bản đó để bổ sung.</p>
+    </section>
+    <section>
+        <h2>Giữ hồ sơ cũ và sao lưu</h2>
+        <p>Đã dùng bản trước: tải <b>Sao lưu JSON</b> ở bản cũ, sau đó mở bản mới và vào <b>Cài đặt & dữ liệu → Khôi
+                phục JSON</b>. Ứng dụng giữ báo giá/hợp đồng và bổ sung mục báo cáo.</p>
+        <p>Hồ sơ ở <code>data/database.json</code>, tài liệu xuất ở <code>exports</code>. Để chuyển máy, đóng ứng dụng
+            và sao chép toàn bộ thư mục. Luôn xem bản PDF trước khi gửi; hình dấu đỏ giữ theo vị trí mẫu nguồn.</p>
+        <p>Đọc <a href="README.md">README.md</a> để xem hướng dẫn đầy đủ và vị trí mã nguồn. Kết quả kiểm tra ở <a
+                href="KIEM_TRA.md">KIEM_TRA.md</a>.</p>
+    </section>
+    <footer>JavaScript / Node.js · JSON trong project · Sử dụng local</footer>
+</main>
+
+</html>

@@ -1,0 +1,46 @@
+name: thoviet
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      THOVIET_AUTH_USER: ${THOVIET_AUTH_USER:?Điền tên đăng nhập trong .env}
+      THOVIET_AUTH_PASSWORD: ${THOVIET_AUTH_PASSWORD:?Điền mật khẩu ít nhất 16 ký tự trong .env}
+    volumes:
+      - thoviet_data:/app/data
+      - thoviet_exports:/app/exports
+    expose:
+      - "8765"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      THOVIET_DOMAIN: ${THOVIET_DOMAIN:?Điền hostname trỏ về server trong .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  thoviet_data:
+  thoviet_exports:
+  caddy_data:
+  caddy_config:

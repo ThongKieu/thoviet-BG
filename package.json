@@ -1,0 +1,26 @@
+{
+  "name": "thoviet-local-js",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Báo giá, hợp đồng và báo cáo đội Thợ Việt — JavaScript, JSON local",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node dist/server.cjs",
+    "dev": "node dist/server.cjs --no-open",
+    "build": "node scripts/build.js",
+    "test": "node --test tests/*.test.js",
+    "package:server": "node scripts/package-deploy.js"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.8.11",
+    "decimal.js": "^10.6.0",
+    "docx": "^9.5.1",
+    "fflate": "^0.8.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.2/xlsx-0.20.2.tgz"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
