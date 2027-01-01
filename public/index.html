@@ -17,6 +17,7 @@
     <div class="nav-caption">QUẢN LÝ HỒ SƠ</div>
     <nav aria-label="Điều hướng chính">
       <button data-nav="quotes" class="nav-item active"><span data-icon="quote"></span><span class="nav-label">Báo giá</span><span class="nav-count" id="quote-count">0</span></button>
+      <button data-nav="customers" class="nav-item"><span data-icon="folder"></span><span class="nav-label">Khách quen</span><span class="nav-count" id="customer-count">0</span></button>
       <button data-nav="contracts" class="nav-item"><span data-icon="contract"></span><span class="nav-label">Hợp đồng</span><span class="nav-count" id="contract-count">0</span></button>
       <button data-nav="reports" class="nav-item"><span data-icon="report"></span><span class="nav-label">Báo cáo ngày</span><span class="nav-count" id="report-count">0</span></button>
       <div class="nav-section-label">CÔNG CỤ</div>
@@ -27,7 +28,7 @@
     <div class="sidebar-footer"><span class="sidebar-avatar">TV</span><div><strong>Đội ngũ Thợ Việt</strong><span>Cùng nhau làm việc tốt hơn</span></div></div>
   </aside>
   <div class="workspace">
-    <header class="topbar"><div class="topbar-label"><span class="workspace-symbol" data-icon="layers"></span><span>Không gian Thợ Việt</span><span class="topbar-divider">/</span><strong id="breadcrumb">Báo giá</strong></div><div class="topbar-right"><span class="topbar-date"><span data-icon="report"></span><span id="workspace-date"></span></span><button class="button subtle small" data-action="backup"><span data-icon="archive"></span>Sao lưu dữ liệu</button><span class="profile" title="Đội ngũ Thợ Việt">TV</span></div></header>
+    <header class="topbar"><div class="topbar-label"><span class="workspace-symbol" data-icon="layers"></span><span>Không gian Thợ Việt</span><span class="topbar-divider">/</span><strong id="breadcrumb">Báo giá</strong></div><div class="topbar-right"><button class="button small maintenance-reminder" id="maintenance-alert" data-nav="maintenance" hidden><span data-icon="clock"></span><span id="maintenance-alert-label">Lịch cần nhắc</span></button><span class="topbar-date"><span data-icon="report"></span><span id="workspace-date"></span></span><button class="button subtle small" data-action="backup"><span data-icon="archive"></span>Sao lưu dữ liệu</button><span class="profile" title="Đội ngũ Thợ Việt">TV</span></div></header>
     <main id="page" tabindex="-1"><div class="loading-state"><span class="spinner"></span>Đang mở hồ sơ…</div></main>
     <footer class="app-footer"><span>Thợ Việt — Báo giá · Hợp đồng · Báo cáo</span><span id="connection-status">Đang kết nối ứng dụng</span></footer>
   </div>

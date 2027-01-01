@@ -2,7 +2,9 @@
 
 Báo giá, hợp đồng và **một báo cáo công việc chung cho cả đội mỗi ngày**. Giao diện và phần xử lý đều dùng JavaScript/Node.js. Dữ liệu JSON nằm ngay trong project. Không cần Python, tài khoản hoặc đưa web lên hosting.
 
-**Gói đầy đủ để chuyển máy:** tải [thoviet-BG-full.zip](downloads/thoviet-BG-full.zip). Gói gồm mã nguồn, bản chạy `dist`, mẫu tài liệu, dữ liệu và bản sao lưu, tài liệu đã xuất cùng gói `release` tại thời điểm đóng gói; không chứa `node_modules` hoặc lịch sử Git. Giải nén toàn bộ, cài Node.js 22 trở lên rồi mở `Chay_ThoViet.cmd` trên Windows hoặc chạy `sh start.sh` trên macOS/Linux. Cài thêm LibreOffice nếu cần xuất PDF trực tiếp. Gói ZIP là bản chụp tại thời điểm tạo, không tự cập nhật theo các thay đổi về sau.
+**Gói ứng dụng đầy đủ:** tải [thoviet-BG-full.zip](downloads/thoviet-BG-full.zip). Gói công khai gồm mã nguồn, bản chạy `dist`, mẫu tài liệu và hướng dẫn; không kèm dữ liệu khách hàng, tài khoản ngân hàng, ảnh CCCD, `.env`, `node_modules` hoặc lịch sử Git. Giải nén toàn bộ, cài Node.js 22 trở lên rồi mở `Chay_ThoViet.cmd` trên Windows hoặc chạy `sh start.sh` trên macOS/Linux. Cài thêm LibreOffice nếu cần xuất PDF trực tiếp. Gói ZIP là bản chụp tại thời điểm tạo, không tự cập nhật theo các thay đổi về sau.
+
+**Chuyển máy kèm dữ liệu:** dùng gói chuyển máy riêng có cả `data`, bản sao lưu, ảnh CCCD/mẫu Word đã nhập và `exports`. Hoặc chép hai thư mục `data` và `exports` sang bản ứng dụng mới. Xem [hướng dẫn chuyển máy](HUONG_DAN_CHUYEN_MAY.md).
 
 **Triển khai server miễn phí:** đã có Docker, LibreOffice, HTTPS qua Caddy, mật khẩu truy cập và volume lưu dữ liệu. Xem [hướng dẫn triển khai](HUONG_DAN_DEPLOY.md). Tạo gói để đưa lên server bằng `npm run package:server`; gói không chứa hồ sơ khách hàng hoặc `.env`.
 
@@ -30,6 +32,37 @@ Mở **Mẫu tài liệu → Nhập mẫu từ máy tính**, chọn tệp tối 
 ## Báo giá và hợp đồng
 
 Chọn mẫu, điền khách hàng, hạng mục, số lượng, giá, VAT và ghi chú. **Lưu thay đổi → Xem bản in → Xuất tài liệu.**
+
+### Khách hàng quen và lịch sử báo giá
+
+- Vào **Khách quen → Thêm khách quen** để lưu tên, địa chỉ, thông tin liên hệ, pháp nhân và ghi chú nội bộ. Có thể tìm theo tên không dấu, điện thoại, địa chỉ hoặc mã số thuế.
+- Nhóm **Địa chỉ thi công** lưu nhiều công trình/khu vực riêng với địa chỉ, người liên hệ và điện thoại tại từng nơi. Địa chỉ này tách riêng với **Địa chỉ khách hàng / trụ sở** và có thể chọn khi lập lịch vệ sinh máy lạnh.
+- Trong form khách quen, bấm **Thêm đại diện** hoặc **Thêm tài khoản** để nhập nhiều dòng (tối đa 30 dòng mỗi nhóm). Mỗi đại diện có họ tên và chức vụ; mỗi tài khoản có số tài khoản, ngân hàng/chi nhánh và chủ tài khoản. Chọn **Dùng mặc định** cho thông tin sẽ điền vào báo giá mới. Trong báo giá/hợp đồng có thể chọn lại đại diện và tài khoản cho riêng hồ sơ đó.
+- Nhóm **Hồ sơ khách yêu cầu** có ô chọn và ghi chú riêng cho: hợp đồng, biên bản nghiệm thu, đề nghị thanh toán, đề nghị tạm ứng, báo giá cạnh tranh của các đơn vị khác. Đây là thông tin cần chuẩn bị theo yêu cầu khách.
+- Mở hồ sơ khách để xem lịch sử báo giá, trạng thái và tổng giá trị chưa gồm bản hủy. Bấm **Tạo báo giá** để điền sẵn thông tin khách; vẫn có thể sửa địa chỉ thi công riêng cho từng báo giá.
+- Với báo giá đã có, chọn **Khách hàng quen** trong phần Khách hàng, kiểm tra thông tin rồi bấm **Lưu thay đổi** để liên kết. Nếu khách chưa có trong danh bạ, bấm **Lưu vào khách hàng quen** ngay trong báo giá.
+- Sửa danh bạ chỉ áp dụng khi điền báo giá lần sau; nội dung báo giá cũ giữ nguyên. Khách trùng tên có hồ sơ riêng và không tự gộp. Muốn xóa khách còn lịch sử, cần bỏ liên kết trong các báo giá trước.
+- Danh bạ và liên kết báo giá lưu cùng `data/database.json`, có trong **Sao lưu JSON** và được giữ khi khôi phục. JSON cũ chưa có danh bạ vẫn đọc được.
+
+### Vệ sinh máy lạnh định kỳ và nhắc hẹn
+
+1. Mở **Khách quen → Vệ sinh máy lạnh định kỳ → Thêm lịch định kỳ**. Khách cần có trong danh bạ; một khách có thể có nhiều lịch theo từng công trình/địa điểm.
+2. Chọn khách, rồi trong **Chọn địa chỉ thi công**, chọn một địa chỉ đã lưu ở hồ sơ khách hoặc địa chỉ thi công theo hợp đồng. Hợp đồng xuất hiện khi báo giá gốc đã liên kết với khách đó; hợp đồng đã hủy không được chọn. Có thể nhập địa chỉ riêng. Sau đó nhập số máy, người liên hệ, điện thoại, chu kỳ theo tháng và ngày hẹn tiếp theo. Khi nhập lần vệ sinh gần nhất và chu kỳ, ứng dụng gợi ý ngày hẹn; có thể sửa theo lịch thống nhất với khách.
+3. Trước ngày hẹn **7 ngày**, ứng dụng hiện nút **… lịch cần nhắc** ở thanh trên. Bấm để xem lịch cần liên hệ. Lịch quá hạn được đánh dấu riêng và tiếp tục nhắc. Ngày được tính theo giờ Việt Nam; thông tin cập nhật khi mở ứng dụng, khi quay lại trang và mỗi phút khi trang đang hiển thị.
+4. Sau khi làm xong, bấm **Đã vệ sinh**, kiểm tra ngày thực hiện và lịch kỳ tiếp theo rồi lưu. Lịch sử thực hiện được giữ; kỳ mới tính từ ngày thực hiện và chu kỳ đã chọn, hoặc theo ngày hẹn bạn chỉnh riêng. Ngày cuối tháng được điều chỉnh về ngày cuối của tháng đích nếu cần.
+5. Chọn **Tạm dừng nhắc** trong chi tiết lịch khi khách ngưng dịch vụ. Lịch và lịch sử vẫn được giữ để mở lại sau.
+
+Nhắc hẹn hiển thị trong ứng dụng khi mở hoặc quay lại ứng dụng. Danh sách lịch, lịch sử vệ sinh và liên kết khách hàng được lưu cùng `data/database.json`, có trong sao lưu/khôi phục JSON; bản dữ liệu cũ chưa có lịch vẫn dùng được.
+
+Địa chỉ đã lưu trong lịch giữ nguyên khi địa điểm khách hàng hoặc hợp đồng thay đổi. Muốn cập nhật, mở chi tiết lịch và bấm **Điền lại từ địa chỉ đã chọn**. Gõ sửa địa chỉ trực tiếp sẽ chuyển sang địa chỉ nhập riêng của lịch.
+
+### Nhà cung cấp và ảnh CCCD
+
+- Vào **Khách quen → Nhà cung cấp → Thêm nhà cung cấp** để lưu tên công ty/cửa hàng, địa chỉ, người liên hệ, số điện thoại, mã số thuế nếu có và tình trạng cung cấp hóa đơn VAT. Danh sách tìm được theo tên không dấu, địa chỉ, điện thoại hoặc tài khoản ngân hàng.
+- Bấm **Thêm tài khoản** để lưu số tài khoản, ngân hàng/chi nhánh và chủ tài khoản. Có thể lưu nhiều tài khoản và chọn một tài khoản mặc định.
+- Với bên không cung cấp hóa đơn VAT, chọn ảnh CCCD **mặt trước/mặt sau** trong hồ sơ. Hỗ trợ JPG, PNG, WebP, tối đa 5 MB mỗi mặt. Có thể xem ảnh, thay ảnh hoặc bỏ từng mặt rồi bấm **Lưu nhà cung cấp**.
+- Thông tin nhà cung cấp nằm trong `data/database.json`; ảnh ở `data/supplier-images`, được tải qua ứng dụng và dùng cùng cơ chế đăng nhập hiện có khi chạy trên server. Danh sách không tải nội dung ảnh; ảnh xuất hiện khi mở hồ sơ.
+- **Sao lưu JSON** có cả thông tin và nội dung ảnh để khôi phục sang máy khác. Khi sao chép dữ liệu thủ công hoặc khôi phục bản trong `data/backups`, giữ kèm thư mục `data/supplier-images`. Ảnh cũ được giữ để các bản sao lưu trước khi thay/bỏ ảnh vẫn khôi phục được.
 
 | Nội dung | Mẫu / định dạng |
 | --- | --- |

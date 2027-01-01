@@ -2293,6 +2293,51 @@ var require_domain = __commonJS({
       const c = object(value);
       return Object.fromEntries(customerKeys.map((k) => [k, text(c[k] ?? "", k === "address" ? 600 : 180)]));
     }
+    var customerDocumentTypes = ["contract", "acceptance", "payment", "advance", "competitiveQuotes"];
+    function customerDetails(value, original = null) {
+      const v = object(value), customer = cleanCustomer(v);
+      function list(key, fallback, keys, requiredKey, label) {
+        const values = v[key] === void 0 ? fallback : v[key];
+        if (!Array.isArray(values) || values.length > 30) throw new AppError2(label + " c\u1EA7n l\xE0 danh s\xE1ch, t\u1ED1i \u0111a 30 d\xF2ng.");
+        return values.map((value2) => {
+          const row = object(value2), result = Object.fromEntries(keys.map((k) => [k, text(row[k] ?? "", 180)]));
+          if (!result[requiredKey]) throw new AppError2("Nh\u1EADp " + (key === "bankAccounts" ? "s\u1ED1 t\xE0i kho\u1EA3n ng\xE2n h\xE0ng." : "h\u1ECD t\xEAn ng\u01B0\u1EDDi \u0111\u1EA1i di\u1EC7n."));
+          return result;
+        });
+      }
+      const bankAccounts = list("bankAccounts", customer.bankAccount ? [{ accountNumber: customer.bankAccount, bankName: customer.bankName, holderName: "" }] : [], ["accountNumber", "bankName", "holderName"], "accountNumber", "T\xE0i kho\u1EA3n ng\xE2n h\xE0ng");
+      const representatives = list("representatives", customer.representative ? [{ name: customer.representative, role: customer.role }] : [], ["name", "role"], "name", "Ng\u01B0\u1EDDi \u0111\u1EA1i di\u1EC7n");
+      const siteValues = v.workSites === void 0 ? original?.workSites ?? [] : v.workSites, siteIds = /* @__PURE__ */ new Set();
+      if (!Array.isArray(siteValues) || siteValues.length > 30) throw new AppError2("\u0110\u1ECBa ch\u1EC9 thi c\xF4ng c\u1EA7n l\xE0 danh s\xE1ch, t\u1ED1i \u0111a 30 \u0111\u1ECBa \u0111i\u1EC3m.");
+      const workSites = siteValues.map((value2) => {
+        const row = object(value2), site = { id: text(row.id || uid2(), 32), name: text(row.name ?? "", 180), address: text(row.address ?? "", 1e3), contactName: text(row.contactName ?? "", 180), phone: text(row.phone ?? "", 180) };
+        if (!/^[a-f0-9]{32}$/.test(site.id) || siteIds.has(site.id)) throw new AppError2("M\xE3 \u0111\u1ECBa \u0111i\u1EC3m thi c\xF4ng kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c b\u1ECB tr\xF9ng.");
+        if (!site.address) throw new AppError2("Nh\u1EADp \u0111\u1ECBa ch\u1EC9 thi c\xF4ng ho\u1EB7c x\xF3a d\xF2ng \u0111\u1ECBa \u0111i\u1EC3m c\xF2n tr\u1ED1ng.");
+        siteIds.add(site.id);
+        return site;
+      });
+      function selection(key, values) {
+        const index = v[key] ?? 0;
+        if (!Number.isInteger(index) || index < 0 || (values.length ? index >= values.length : index !== 0)) throw new AppError2("L\u1EF1a ch\u1ECDn m\u1EB7c \u0111\u1ECBnh kh\xF4ng h\u1EE3p l\u1EC7.");
+        return index;
+      }
+      const defaultBankAccount = selection("defaultBankAccount", bankAccounts), defaultRepresentative = selection("defaultRepresentative", representatives);
+      const requiredDocuments = v.requiredDocuments ?? [];
+      if (!Array.isArray(requiredDocuments) || requiredDocuments.length > customerDocumentTypes.length || new Set(requiredDocuments).size !== requiredDocuments.length || requiredDocuments.some((k) => !customerDocumentTypes.includes(k))) throw new AppError2("Lo\u1EA1i h\u1ED3 s\u01A1 kh\xE1ch h\xE0ng y\xEAu c\u1EA7u kh\xF4ng h\u1EE3p l\u1EC7.");
+      const notes = object(v.documentNotes ?? {});
+      const documentNotes = Object.fromEntries(customerDocumentTypes.map((k) => [k, text(notes[k] ?? "", 1e3)]));
+      return { bankAccounts, representatives, workSites, defaultBankAccount, defaultRepresentative, requiredDocuments: clone2(requiredDocuments), documentNotes };
+    }
+    function validateCustomer(value, original = null) {
+      const v = object(value), customer = cleanCustomer(v);
+      if (!customer.name) throw new AppError2("Nh\u1EADp t\xEAn kh\xE1ch h\xE0ng quen.");
+      const details = customerDetails(v, original), bank = details.bankAccounts[details.defaultBankAccount], representative = details.representatives[details.defaultRepresentative];
+      customer.bankAccount = bank?.accountNumber || (v.bankAccounts === void 0 ? customer.bankAccount : "");
+      customer.bankName = bank?.bankName || (v.bankAccounts === void 0 ? customer.bankName : "");
+      customer.representative = representative?.name || (v.representatives === void 0 ? customer.representative : "");
+      customer.role = representative?.role || (v.representatives === void 0 ? customer.role : "");
+      return { ...customer, ...details, id: original?.id || uid2(), version: original ? original.version + 1 : 1, notes: text(v.notes ?? "", 3e3), createdAt: original?.createdAt || now2(), updatedAt: now2() };
+    }
     function newQuote(t, numberValue) {
       return { id: uid2(), version: 1, number: numberValue, templateId: t.id, date: today2(), subject: t.subject || "", status: "draft", customer: Object.fromEntries(customerKeys.map((k) => [k, ""])), sender: clone2(t.sender), vatRate: String(t.vatRate), selectedGroup: t.groups[0].id, groups: Object.fromEntries(t.groups.map((g) => [g.id, g.label])), items: t.items.map((i) => ({ ...clone2(i), id: uid2(), quantity: decimalString(i.quantity), unitPrice: decimalString(i.unitPrice) })), notes: clone2(t.notes), warrantyText: t.warrantyText || "", createdAt: now2(), updatedAt: now2() };
     }
@@ -2300,6 +2345,8 @@ var require_domain = __commonJS({
       const v = object(value), groupIds = t.groups.map((g) => g.id);
       const q = { id: original?.id || text(v.id, 40), templateId: t.id, number: text(v.number, 80), date: validDate2(v.date), subject: text(v.subject, 180), status: v.status || "draft", customer: cleanCustomer(v.customer), sender: Object.fromEntries(["name", "role", "email", "phone"].map((k) => [k, text(object(v.sender)[k], 180)])), vatRate: decimalString(number(v.vatRate, "VAT", "100")), selectedGroup: v.selectedGroup || groupIds[0], groups: Object.fromEntries(t.groups.map((g) => [g.id, text(object(v.groups)[g.id] ?? g.label, 200)])), notes: [], warrantyText: text(v.warrantyText, 1e3), createdAt: original?.createdAt || now2(), updatedAt: now2(), version: original ? original.version + 1 : 1 };
       if (!q.number) throw new AppError2("Ch\u01B0a nh\u1EADp s\u1ED1 b\xE1o gi\xE1.");
+      q.customerId = text(v.customerId ?? "", 32);
+      if (q.customerId && !/^[a-f0-9]{32}$/.test(q.customerId)) throw new AppError2("M\xE3 kh\xE1ch h\xE0ng kh\xF4ng h\u1EE3p l\u1EC7.");
       if (!["draft", "sent", "accepted", "cancelled"].includes(q.status) || !groupIds.includes(q.selectedGroup)) throw new AppError2("Tr\u1EA1ng th\xE1i ho\u1EB7c ph\u01B0\u01A1ng \xE1n kh\xF4ng h\u1EE3p l\u1EC7.");
       if (!Array.isArray(v.items) || v.items.length < 1 || v.items.length > t.capacity) throw new AppError2(`B\xE1o gi\xE1 c\u1EA7n 1\u2013${t.capacity} h\u1EA1ng m\u1EE5c.`);
       const seen = /* @__PURE__ */ new Set();
@@ -2421,7 +2468,215 @@ var require_domain = __commonJS({
       if (!r.reporter || !r.jobs.length) throw new AppError2("Nh\u1EADp ng\u01B0\u1EDDi l\u1EADp v\xE0 \xEDt nh\u1EA5t m\u1ED9t c\xF4ng vi\u1EC7c tr\u01B0\u1EDBc khi xu\u1EA5t b\xE1o c\xE1o.");
       for (const j of r.jobs) if (!j.site || !j.technicians || !j.workDone) throw new AppError2("M\u1ED7i c\xF4ng vi\u1EC7c c\u1EA7n t\xEAn c\xF4ng tr\xECnh, th\u1EE3 ph\u1EE5 tr\xE1ch v\xE0 n\u1ED9i dung th\u1EF1c hi\u1EC7n.");
     }
-    module2.exports = { AppError: AppError2, Decimal, clone: clone2, now: now2, today: today2, uid: uid2, text, object, number, integer, decimalString, money, validDate: validDate2, signature, calculate, customerKeys, newQuote, validateQuote, requireQuoteExport, defaultScope, newContract, validateContract, requireContractExport, numberWords, jobStatuses, newReport, cleanJob, calculateReport, validateReport, requireReportExport };
+    module2.exports = { AppError: AppError2, Decimal, clone: clone2, now: now2, today: today2, uid: uid2, text, object, number, integer, decimalString, money, validDate: validDate2, signature, calculate, customerKeys, cleanCustomer, validateCustomer, newQuote, validateQuote, requireQuoteExport, defaultScope, newContract, validateContract, requireContractExport, numberWords, jobStatuses, newReport, cleanJob, calculateReport, validateReport, requireReportExport };
+  }
+});
+
+// src/maintenance.js
+var require_maintenance = __commonJS({
+  "src/maintenance.js"(exports2, module2) {
+    "use strict";
+    var { AppError: AppError2, object, text, validDate: validDate2, today: today2, uid: uid2, now: now2, clone: clone2 } = require_domain();
+    var DAY = 864e5;
+    var stamp = (date) => (/* @__PURE__ */ new Date(validDate2(date) + "T00:00:00Z")).getTime();
+    function addMonths(date, months) {
+      const start = new Date(stamp(date)), day = start.getUTCDate();
+      start.setUTCDate(1);
+      start.setUTCMonth(start.getUTCMonth() + months);
+      const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+      start.setUTCDate(Math.min(day, last));
+      return validDate2(start.toISOString().slice(0, 10));
+    }
+    function count(value, label, max) {
+      if (!["string", "number"].includes(typeof value) || !/^[0-9]+$/.test(String(value)) || !Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > max) throw new AppError2(label + " ph\u1EA3i l\xE0 s\u1ED1 nguy\xEAn t\u1EEB 1 \u0111\u1EBFn " + max + ".");
+      return Number(value);
+    }
+    function history(value = [], asOf = today2()) {
+      if (!Array.isArray(value) || value.length > 1e3) throw new AppError2("L\u1ECBch s\u1EED v\u1EC7 sinh c\u1EA7n l\xE0 danh s\xE1ch, t\u1ED1i \u0111a 1.000 l\u1EA7n.");
+      let previous = "";
+      return value.map((value2) => {
+        const v = object(value2), date = validDate2(v.date), scheduledDate = validDate2(v.scheduledDate), nextServiceDate = validDate2(v.nextServiceDate);
+        if (date > asOf || date <= previous || nextServiceDate <= date) throw new AppError2("Ng\xE0y trong l\u1ECBch s\u1EED v\u1EC7 sinh kh\xF4ng h\u1EE3p l\u1EC7.");
+        previous = date;
+        return { date, scheduledDate, nextServiceDate, notes: text(v.notes ?? "", 2e3) };
+      });
+    }
+    function validate(value, original = null, asOf = today2()) {
+      validDate2(asOf);
+      const v = object(value), customerId = text(v.customerId, 32);
+      if (!/^[a-f0-9]{32}$/.test(customerId)) throw new AppError2("Ch\u1ECDn kh\xE1ch h\xE0ng cho l\u1ECBch v\u1EC7 sinh.");
+      const result = {
+        id: original?.id || uid2(),
+        version: original ? original.version + 1 : 1,
+        customerId,
+        siteName: text(v.siteName, 180),
+        address: text(v.address, 1e3),
+        contactName: text(v.contactName ?? "", 180),
+        phone: text(v.phone ?? "", 180),
+        addressSource: v.addressSource ?? "manual",
+        workSiteId: text(v.workSiteId ?? "", 32),
+        contractId: text(v.contractId ?? "", 32),
+        addressSourceLabel: text(v.addressSourceLabel ?? "", 200),
+        machineCount: count(v.machineCount, "S\u1ED1 m\xE1y", 1e4),
+        intervalMonths: count(v.intervalMonths, "Chu k\u1EF3 th\xE1ng", 60),
+        lastServiceDate: v.lastServiceDate ? validDate2(v.lastServiceDate) : "",
+        nextServiceDate: validDate2(v.nextServiceDate),
+        status: v.status ?? "active",
+        notes: text(v.notes ?? "", 3e3),
+        history: history(original?.history ?? v.history ?? [], asOf),
+        createdAt: original?.createdAt || now2(),
+        updatedAt: now2()
+      };
+      if (!result.siteName || !result.address) throw new AppError2("Nh\u1EADp c\xF4ng tr\xECnh/khu v\u1EF1c v\xE0 \u0111\u1ECBa ch\u1EC9 v\u1EC7 sinh m\xE1y l\u1EA1nh.");
+      if (!["manual", "workSite", "contract"].includes(result.addressSource) || result.addressSource === "workSite" && !/^[a-f0-9]{32}$/.test(result.workSiteId) || result.addressSource === "contract" && !/^[a-f0-9]{32}$/.test(result.contractId)) throw new AppError2("Ngu\u1ED3n \u0111\u1ECBa ch\u1EC9 thi c\xF4ng kh\xF4ng h\u1EE3p l\u1EC7.");
+      if (result.addressSource !== "workSite") result.workSiteId = "";
+      if (result.addressSource !== "contract") result.contractId = "";
+      if (result.addressSource === "manual") result.addressSourceLabel = "";
+      if (!["active", "paused"].includes(result.status)) throw new AppError2("Tr\u1EA1ng th\xE1i l\u1ECBch v\u1EC7 sinh kh\xF4ng h\u1EE3p l\u1EC7.");
+      if (result.lastServiceDate && (result.lastServiceDate > asOf || result.nextServiceDate <= result.lastServiceDate)) throw new AppError2("Ng\xE0y \u0111\xE3 v\u1EC7 sinh kh\xF4ng \u0111\u01B0\u1EE3c \u1EDF t\u01B0\u01A1ng lai; ng\xE0y h\u1EB9n ti\u1EBFp theo ph\u1EA3i sau l\u1EA7n v\u1EC7 sinh g\u1EA7n nh\u1EA5t.");
+      if (result.history.length && (!result.lastServiceDate || result.lastServiceDate < result.history.at(-1).date)) throw new AppError2("L\u1EA7n v\u1EC7 sinh g\u1EA7n nh\u1EA5t kh\xF4ng \u0111\u01B0\u1EE3c tr\u01B0\u1EDBc l\u1ECBch s\u1EED \u0111\xE3 ghi nh\u1EADn.");
+      return result;
+    }
+    function resolveAddress(value, db, original = null) {
+      const v = object(value), source = v.addressSource ?? original?.addressSource ?? "manual";
+      const workSiteId = v.workSiteId ?? original?.workSiteId ?? "", contractId = v.contractId ?? original?.contractId ?? "";
+      const manual = () => ({ ...v, addressSource: "manual", workSiteId: "", contractId: "", addressSourceLabel: "" });
+      if (source === "manual") return manual();
+      if (!["workSite", "contract"].includes(source)) throw new AppError2("Ch\u1ECDn ngu\u1ED3n \u0111\u1ECBa ch\u1EC9 thi c\xF4ng h\u1EE3p l\u1EC7.");
+      const same = original && original.customerId === v.customerId && original.addressSource === source && (source === "workSite" ? original.workSiteId === workSiteId : original.contractId === contractId);
+      if (same && v.refreshAddressSource !== true) {
+        if (v.address !== original.address) return manual();
+        return { ...v, addressSource: source, workSiteId, contractId, addressSourceLabel: original.addressSourceLabel ?? "" };
+      }
+      const customer = db.customers.find((c) => c.id === v.customerId);
+      if (!customer) throw new AppError2("Kh\xF4ng t\xECm th\u1EA5y kh\xE1ch h\xE0ng \u0111\xE3 ch\u1ECDn.", 404);
+      if (source === "workSite") {
+        const site = customer.workSites?.find((s) => s.id === workSiteId);
+        if (!site) throw new AppError2("\u0110\u1ECBa ch\u1EC9 thi c\xF4ng kh\xF4ng thu\u1ED9c kh\xE1ch h\xE0ng ho\u1EB7c \u0111\xE3 b\u1ECB x\xF3a.");
+        return { ...v, addressSource: source, workSiteId, contractId: "", addressSourceLabel: site.name || "\u0110\u1ECBa ch\u1EC9 thi c\xF4ng \u0111\xE3 l\u01B0u", siteName: v.siteName || site.name || "V\u1EC7 sinh m\xE1y l\u1EA1nh", address: site.address, contactName: v.contactName ?? (site.contactName || customer.contactName || ""), phone: v.phone ?? (site.phone || customer.phone || "") };
+      }
+      const contract = db.contracts.find((c) => c.id === contractId), quote = contract && db.quotes.find((q) => q.id === contract.quoteId);
+      if (!contract || quote?.customerId !== customer.id || contract.status === "cancelled" || !contract.siteAddress) throw new AppError2("Ch\u1ECDn h\u1EE3p \u0111\u1ED3ng c\u1EE7a \u0111\xFAng kh\xE1ch h\xE0ng, c\xF3 \u0111\u1ECBa ch\u1EC9 thi c\xF4ng v\xE0 ch\u01B0a h\u1EE7y.");
+      return { ...v, addressSource: source, workSiteId: "", contractId, addressSourceLabel: "H\u1EE3p \u0111\u1ED3ng " + contract.number, siteName: v.siteName || (contract.serviceName || "V\u1EC7 sinh m\xE1y l\u1EA1nh").slice(0, 180), address: contract.siteAddress, contactName: v.contactName ?? (contract.contactName || customer.contactName || ""), phone: v.phone ?? (contract.contactPhone || customer.phone || "") };
+    }
+    function enrich(plan, asOf = today2()) {
+      const daysUntil = Math.round((stamp(plan.nextServiceDate) - stamp(asOf)) / DAY);
+      const reminderDate = new Date(stamp(plan.nextServiceDate) - 7 * DAY).toISOString().slice(0, 10);
+      const dueStatus = plan.status === "paused" ? "paused" : daysUntil < 0 ? "overdue" : daysUntil === 0 ? "today" : daysUntil <= 7 ? "upcoming" : "scheduled";
+      return { ...plan, daysUntil, reminderDate, dueStatus, needsReminder: plan.status === "active" && daysUntil <= 7 };
+    }
+    function state(plans, asOf = today2()) {
+      const maintenancePlans = plans.map((plan) => enrich(plan, asOf));
+      return { maintenancePlans, maintenanceReminders: { asOf, attention: maintenancePlans.filter((p) => p.needsReminder).length, overdue: maintenancePlans.filter((p) => p.dueStatus === "overdue").length, upcoming: maintenancePlans.filter((p) => ["today", "upcoming"].includes(p.dueStatus)).length } };
+    }
+    function complete(plan, value, asOf = today2()) {
+      const v = object(value), date = validDate2(v.date || asOf);
+      if (plan.status !== "active") throw new AppError2("M\u1EDF l\u1EA1i l\u1ECBch \u0111ang t\u1EA1m d\u1EEBng tr\u01B0\u1EDBc khi ghi nh\u1EADn v\u1EC7 sinh.");
+      if (date > asOf || plan.lastServiceDate && date <= plan.lastServiceDate) throw new AppError2("Ng\xE0y ho\xE0n th\xE0nh ph\u1EA3i sau l\u1EA7n v\u1EC7 sinh g\u1EA7n nh\u1EA5t v\xE0 kh\xF4ng \u0111\u01B0\u1EE3c \u1EDF t\u01B0\u01A1ng lai.");
+      if ((plan.history ?? []).length >= 1e3) throw new AppError2("L\u1ECBch n\xE0y \u0111\xE3 c\xF3 1.000 l\u1EA7n v\u1EC7 sinh. T\u1EA1o l\u1ECBch m\u1EDBi \u0111\u1EC3 ti\u1EBFp t\u1EE5c theo d\xF5i.");
+      const nextServiceDate = v.nextServiceDate || addMonths(date, plan.intervalMonths);
+      const result = validate({ ...plan, lastServiceDate: date, nextServiceDate }, plan, asOf);
+      result.history = [...clone2(plan.history ?? []), { date, scheduledDate: plan.nextServiceDate, nextServiceDate: result.nextServiceDate, notes: text(v.notes ?? "", 2e3) }];
+      return result;
+    }
+    module2.exports = { addMonths, validate, resolveAddress, enrich, state, complete };
+  }
+});
+
+// src/suppliers.js
+var require_suppliers = __commonJS({
+  "src/suppliers.js"(exports2, module2) {
+    "use strict";
+    var fs2 = require("node:fs");
+    var path2 = require("node:path");
+    var crypto3 = require("node:crypto");
+    var { AppError: AppError2, object, text, uid: uid2, now: now2 } = require_domain();
+    var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    var slots = ["front", "back"];
+    var mimeExtensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+    function validate(value, original = null) {
+      const v = object(value), name = text(v.name, 180), vatStatus = v.vatStatus ?? "noVat";
+      if (!name) throw new AppError2("Nh\u1EADp t\xEAn c\xF4ng ty, c\u1EEDa h\xE0ng ho\u1EB7c nh\xE0 cung c\u1EA5p.");
+      if (!["noVat", "vat", "unknown"].includes(vatStatus)) throw new AppError2("T\xECnh tr\u1EA1ng cung c\u1EA5p h\xF3a \u0111\u01A1n VAT kh\xF4ng h\u1EE3p l\u1EC7.");
+      if (!Array.isArray(v.bankAccounts ?? []) || (v.bankAccounts ?? []).length > 30) throw new AppError2("T\xE0i kho\u1EA3n ng\xE2n h\xE0ng c\u1EA7n l\xE0 danh s\xE1ch, t\u1ED1i \u0111a 30 d\xF2ng.");
+      const bankAccounts = (v.bankAccounts ?? []).map((value2) => {
+        const v2 = object(value2), account = { accountNumber: text(v2.accountNumber ?? "", 180), bankName: text(v2.bankName ?? "", 180), holderName: text(v2.holderName ?? "", 180) };
+        if (!account.accountNumber) throw new AppError2("Nh\u1EADp s\u1ED1 t\xE0i kho\u1EA3n ho\u1EB7c x\xF3a d\xF2ng t\xE0i kho\u1EA3n c\xF2n tr\u1ED1ng.");
+        return account;
+      });
+      const defaultBankAccount = v.defaultBankAccount ?? 0;
+      if (!Number.isInteger(defaultBankAccount) || defaultBankAccount < 0 || (bankAccounts.length ? defaultBankAccount >= bankAccounts.length : defaultBankAccount !== 0)) throw new AppError2("T\xE0i kho\u1EA3n m\u1EB7c \u0111\u1ECBnh kh\xF4ng h\u1EE3p l\u1EC7.");
+      return { id: original?.id || uid2(), version: original ? original.version + 1 : 1, name, address: text(v.address ?? "", 600), phone: text(v.phone ?? "", 180), contactName: text(v.contactName ?? "", 180), taxId: text(v.taxId ?? "", 180), vatStatus, bankAccounts, defaultBankAccount, notes: text(v.notes ?? "", 3e3), createdAt: original?.createdAt || now2(), updatedAt: now2() };
+    }
+    function inspect(data, name = "") {
+      if (typeof data !== "string" || !data || data.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 || data.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) throw new AppError2("\u1EA2nh CCCD c\u1EA7n l\xE0 JPG, PNG ho\u1EB7c WebP, t\u1ED1i \u0111a 5 MB m\u1ED7i m\u1EB7t.");
+      const bytes = Buffer.from(data, "base64");
+      if (bytes.toString("base64") !== data || !bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new AppError2("\u1EA2nh CCCD kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c v\u01B0\u1EE3t 5 MB.");
+      let mimeType;
+      if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 && bytes.lastIndexOf(Buffer.from([255, 217])) >= 3) mimeType = "image/jpeg";
+      else if (bytes.length >= 45 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) && bytes.readUInt32BE(8) === 13 && bytes.toString("ascii", 12, 16) === "IHDR" && bytes.toString("ascii", bytes.length - 8, bytes.length - 4) === "IEND") {
+        const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
+        if (!width || !height || width > 2e4 || height > 2e4 || width * height > 8e7) throw new AppError2("K\xEDch th\u01B0\u1EDBc \u1EA3nh CCCD qu\xE1 l\u1EDBn ho\u1EB7c kh\xF4ng h\u1EE3p l\u1EC7.");
+        mimeType = "image/png";
+      } else if (bytes.length >= 20 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.readUInt32LE(4) + 8 === bytes.length && bytes.toString("ascii", 8, 12) === "WEBP" && ["VP8 ", "VP8L", "VP8X"].includes(bytes.toString("ascii", 12, 16))) mimeType = "image/webp";
+      else throw new AppError2("Ch\u1EC9 nh\u1EADn \u1EA3nh JPG, PNG ho\u1EB7c WebP c\xF3 n\u1ED9i dung \u0111\xFAng \u0111\u1ECBnh d\u1EA1ng.");
+      const hash = crypto3.createHash("sha256").update(bytes).digest("hex");
+      return { bytes, metadata: { hash, mimeType, size: bytes.length, name: text(name || "CCCD." + mimeExtensions[mimeType], 180).split(/[\\/]/).at(-1) } };
+    }
+    function imageStore(dataDir) {
+      const directory = path2.join(dataDir, "supplier-images");
+      function imagePath(hash) {
+        if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) throw new AppError2("M\xE3 \u1EA3nh CCCD kh\xF4ng h\u1EE3p l\u1EC7.");
+        return path2.join(directory, hash);
+      }
+      function read(metadata) {
+        const file = imagePath(object(metadata).hash);
+        if (!fs2.existsSync(file)) throw new AppError2("Thi\u1EBFu \u1EA3nh CCCD. D\xF9ng b\u1EA3n Sao l\u01B0u JSON c\xF3 \u1EA3nh ho\u1EB7c kh\xF4i ph\u1EE5c th\u01B0 m\u1EE5c data/supplier-images.", 503);
+        if (fs2.statSync(file).size > MAX_IMAGE_BYTES) throw new AppError2("\u1EA2nh CCCD \u0111\xE3 l\u01B0u v\u01B0\u1EE3t k\xEDch th\u01B0\u1EDBc cho ph\xE9p.", 503);
+        const bytes = fs2.readFileSync(file), checked = inspect(bytes.toString("base64"), metadata.name);
+        if (checked.metadata.hash !== metadata.hash || checked.metadata.mimeType !== metadata.mimeType || checked.metadata.size !== metadata.size) throw new AppError2("\u1EA2nh CCCD kh\xF4ng kh\u1EDBp h\u1ED3 s\u01A1 \u0111\xE3 l\u01B0u.", 503);
+        return checked;
+      }
+      function prepare(incoming, original = {}, restore = false) {
+        if (incoming === void 0) return { images: { ...original }, pending: [] };
+        const values = object(incoming), images = {}, pending = [];
+        if (Object.keys(values).some((k) => !slots.includes(k))) throw new AppError2("\u1EA2nh CCCD ch\u1EC9 c\xF3 m\u1EB7t tr\u01B0\u1EDBc v\xE0 m\u1EB7t sau.");
+        for (const slot of slots) {
+          if (values[slot] === void 0) {
+            if (original[slot]) images[slot] = original[slot];
+            continue;
+          }
+          if (values[slot] === null) continue;
+          const value = object(values[slot]);
+          let image;
+          if (value.data !== void 0) {
+            image = inspect(value.data, value.name);
+            for (const key of ["hash", "mimeType", "size"]) if (value[key] !== void 0 && value[key] !== image.metadata[key]) throw new AppError2("Th\xF4ng tin \u1EA3nh CCCD kh\xF4ng kh\u1EDBp n\u1ED9i dung t\u1EC7p.");
+          } else if (restore) image = read(value);
+          else if (original[slot] && value.hash === original[slot].hash) {
+            images[slot] = original[slot];
+            continue;
+          } else throw new AppError2("Ch\u1ECDn t\u1EC7p \u1EA3nh CCCD \u0111\u1EC3 t\u1EA3i l\xEAn.");
+          images[slot] = image.metadata;
+          pending.push(image);
+        }
+        return { images, pending };
+      }
+      function write(pending) {
+        for (const { bytes, metadata } of pending) {
+          const file = imagePath(metadata.hash);
+          fs2.mkdirSync(directory, { recursive: true });
+          if (fs2.existsSync(file)) {
+            if (!fs2.readFileSync(file).equals(bytes)) throw new AppError2("\u1EA2nh CCCD \u0111\xE3 l\u01B0u b\u1ECB thay \u0111\u1ED5i. Ki\u1EC3m tra b\u1EA3n sao l\u01B0u.", 503);
+          } else fs2.writeFileSync(file, bytes, { flag: "wx", mode: 384 });
+        }
+      }
+      function backup(supplier) {
+        return { ...supplier, identityImages: Object.fromEntries(Object.entries(supplier.identityImages ?? {}).map(([slot, metadata]) => [slot, { ...metadata, data: read(metadata).bytes.toString("base64") }])) };
+      }
+      return { prepare, write, read, backup };
+    }
+    module2.exports = { validate, imageStore, inspect, MAX_IMAGE_BYTES, mimeExtensions };
   }
 });
 
@@ -63484,13 +63739,15 @@ var http = require("node:http");
 var crypto2 = require("node:crypto");
 var { execFile } = require("node:child_process");
 var D = require_domain();
+var Maintenance = require_maintenance();
+var Suppliers = require_suppliers();
 var Imports = require_imports();
 var { exportQuote, exportContract, findSoffice, convertPdf } = require_documents();
 var { exportReportDocx, exportReportsXlsx } = require_reports();
 var { AppError, clone, now, today, uid, validDate } = D;
 var BASE = path.resolve(__dirname, "..");
 var ID = /^[a-f0-9]{32}$/;
-var initialData = () => ({ schemaVersion: 2, version: 1, quotes: [], contracts: [], reports: [], presets: [], wordForms: [], settings: { libreOfficePath: "" } });
+var initialData = () => ({ schemaVersion: 2, version: 1, quotes: [], contracts: [], reports: [], customers: [], maintenancePlans: [], suppliers: [], presets: [], wordForms: [], settings: { libreOfficePath: "" } });
 var safeName = (s, ext) => String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "").slice(0, 145) + ext;
 var types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpeg": "image/jpeg", ".jpg": "image/jpeg", ".pdf": "application/pdf", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
 function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR || path.join(base, "data"), exportDir = process.env.THOVIET_EXPORT_DIR || path.join(base, "exports"), authUser = process.env.THOVIET_AUTH_USER || "", authPassword = process.env.THOVIET_AUTH_PASSWORD || "" } = {}) {
@@ -63499,6 +63756,7 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
   const credentialHash = credential ? crypto2.createHash("sha256").update("Basic " + credential).digest() : null;
   const catalog = JSON.parse(fs.readFileSync(path.join(base, "templates/config.json"), "utf8")), templates = Object.fromEntries(catalog.templates.map((t) => [t.id, t])), token = crypto2.randomBytes(32).toString("base64url");
   const database = path.join(dataDir, "database.json");
+  const supplierImages = Suppliers.imageStore(dataDir);
   function template(id, kind) {
     const t = templates[id];
     if (!t || t.kind !== kind) throw new AppError("Kh\xF4ng t\xECm th\u1EA5y m\u1EABu.", 404);
@@ -63542,6 +63800,12 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
       db.reports = [];
       save(db);
     }
+    db.suppliers ??= [];
+    if (!Array.isArray(db.suppliers)) throw new AppError("Danh s\xE1ch nh\xE0 cung c\u1EA5p trong d\u1EEF li\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7.", 503);
+    db.maintenancePlans ??= [];
+    if (!Array.isArray(db.maintenancePlans)) throw new AppError("Danh s\xE1ch l\u1ECBch v\u1EC7 sinh trong d\u1EEF li\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7.", 503);
+    db.customers ??= [];
+    if (!Array.isArray(db.customers)) throw new AppError("Danh s\xE1ch kh\xE1ch h\xE0ng trong d\u1EEF li\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7.", 503);
     db.presets ??= [];
     db.wordForms ??= [];
     db.settings ??= { libreOfficePath: "" };
@@ -63587,11 +63851,12 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
     const office = findSoffice(db.settings);
     const quotes = db.quotes.map((q) => {
       if (!compact) return enrichQuote(q);
-      const { id, number, date, status, subject, templateId, customer, updatedAt } = q;
-      return { id, number, date, status, subject, templateId, customer, updatedAt, calculation: { total: listTotal(q) } };
+      const { id, number, date, status, subject, templateId, customer, customerId, updatedAt } = q;
+      return { id, number, date, status, subject, templateId, customer, customerId, updatedAt, calculation: { total: listTotal(q) } };
     });
     return {
       ...db,
+      ...Maintenance.state(db.maintenancePlans),
       quotes,
       contracts: db.contracts.map((c) => enrichContract(c, db)),
       reports: db.reports.map(enrichReport),
@@ -63605,6 +63870,10 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
   }
   function checkVersion(record, v) {
     if (record.version !== v.version) throw new AppError("H\u1ED3 s\u01A1 \u0111\xE3 \u0111\u1ED5i \u1EDF c\u1EEDa s\u1ED5 kh\xE1c. T\u1EA3i l\u1EA1i tr\u01B0\u1EDBc khi l\u01B0u \u0111\u1EC3 tr\xE1nh m\u1EA5t d\u1EEF li\u1EC7u.", 409);
+  }
+  function checkCustomerLink(db, q) {
+    if (q.customerId) find(db, "customers", q.customerId);
+    return q;
   }
   function unique(db, kind, record) {
     if (db[kind].some((r) => r.id !== record.id && r.number.toLowerCase() === record.number.toLowerCase())) throw new AppError("S\u1ED1 h\u1ED3 s\u01A1 n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c s\u1EED d\u1EE5ng.");
@@ -63656,6 +63925,7 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
     return jobs.length === r.jobs.length ? r : D.validateReport({ ...r, reporter, jobs }, r, db);
   }
   function importSnapshot(snapshot) {
+    const pendingSupplierImages = [];
     D.object(snapshot);
     if (![1, 2].includes(snapshot.schemaVersion) || !Array.isArray(snapshot.quotes) || !Array.isArray(snapshot.contracts)) throw new AppError("JSON kh\xF4ng \u0111\xFAng \u0111\u1ECBnh d\u1EA1ng Th\u1EE3 Vi\u1EC7t.");
     const db = initialData(), reports = snapshot.reports || [];
@@ -63677,9 +63947,36 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
       if (!data) throw new AppError("Thi\u1EBFu m\u1EABu Word. Kh\xF4i ph\u1EE5c th\u01B0 m\u1EE5c data/forms ho\u1EB7c d\xF9ng t\u1EC7p Sao l\u01B0u JSON.");
       storeWord(db, D.text(f.name, 100), data, f.id);
     }
+    if (!Array.isArray(snapshot.customers ?? []) || (snapshot.customers ?? []).length > 1e4) throw new AppError("Danh s\xE1ch kh\xE1ch h\xE0ng kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c v\u01B0\u1EE3t 10.000 kh\xE1ch.");
+    for (const v of snapshot.customers ?? []) {
+      identity(v, "customers");
+      const c = D.validateCustomer(v, v);
+      c.version = v.version;
+      c.updatedAt = v.updatedAt || now();
+      db.customers.push(c);
+    }
+    if (!Array.isArray(snapshot.suppliers ?? []) || (snapshot.suppliers ?? []).length > 1e4) throw new AppError("Danh s\xE1ch nh\xE0 cung c\u1EA5p kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c v\u01B0\u1EE3t 10.000 \u0111\u01A1n v\u1ECB.");
+    for (const v of snapshot.suppliers ?? []) {
+      identity(v, "suppliers");
+      const supplier = Suppliers.validate(v, v), prepared = supplierImages.prepare(v.identityImages, {}, true);
+      supplier.identityImages = prepared.images;
+      supplier.version = v.version;
+      supplier.updatedAt = v.updatedAt || now();
+      db.suppliers.push(supplier);
+      pendingSupplierImages.push(...prepared.pending);
+    }
+    if (!Array.isArray(snapshot.maintenancePlans ?? []) || (snapshot.maintenancePlans ?? []).length + snapshot.quotes.length + snapshot.contracts.length + reports.length > 1e4) throw new AppError("Danh s\xE1ch l\u1ECBch v\u1EC7 sinh kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c t\u1ED5ng s\u1ED1 h\u1ED3 s\u01A1 v\u01B0\u1EE3t 10.000.");
+    for (const v of snapshot.maintenancePlans ?? []) {
+      identity(v, "maintenancePlans");
+      const plan = Maintenance.validate(v, v);
+      find(db, "customers", plan.customerId);
+      plan.version = v.version;
+      plan.updatedAt = v.updatedAt || now();
+      db.maintenancePlans.push(plan);
+    }
     for (const v of snapshot.quotes) {
       identity(v, "quotes");
-      const q = D.validateQuote(v, template(v.templateId, "quote"), v);
+      const q = checkCustomerLink(db, D.validateQuote(v, template(v.templateId, "quote"), v));
       q.version = v.version;
       q.updatedAt = v.updatedAt || now();
       unique(db, "quotes", q);
@@ -63704,6 +64001,7 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
       db.reports.push(r);
     }
     if (typeof snapshot.settings?.libreOfficePath === "string" && snapshot.settings.libreOfficePath.length <= 1e3) db.settings.libreOfficePath = snapshot.settings.libreOfficePath;
+    supplierImages.write(pendingSupplierImages);
     return db;
   }
   function send(res, status, body, ctype = "application/json; charset=utf-8", extra = {}) {
@@ -63748,7 +64046,7 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
       }
       let db = method === "GET" ? load() : null;
       if (method === "GET" && pathname === "/api/state") return send(res, 200, publicState(db, url.searchParams.has("compact")));
-      if (method === "GET" && pathname === "/api/backup") return send(res, 200, JSON.stringify({ ...db, wordForms: db.wordForms.map((f) => ({ ...f, data: fs.readFileSync(formPath(f.hash), "base64") })), exportedAt: now() }), "application/json; charset=utf-8", { "Content-Disposition": 'attachment; filename="ThoViet-' + today() + '.json"' });
+      if (method === "GET" && pathname === "/api/backup") return send(res, 200, JSON.stringify({ ...db, suppliers: db.suppliers.map(supplierImages.backup), wordForms: db.wordForms.map((f) => ({ ...f, data: fs.readFileSync(formPath(f.hash), "base64") })), exportedAt: now() }), "application/json; charset=utf-8", { "Content-Disposition": 'attachment; filename="ThoViet-' + today() + '.json"' });
       if (method === "GET" && pathname.startsWith("/api/templates/")) {
         const id2 = pathname.split("/")[3], form = db.wordForms.find((f) => f.id === id2);
         if (form) return attachment(res, fs.readFileSync(formPath(form.hash)), form.name, "docx");
@@ -63804,8 +64102,99 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
         }
         return attachment(res, content, stem, format, preview);
       }
-      const v = method === "GET" ? {} : await readJson(req, pathname === "/api/import" ? 128 : 8);
+      const v = method === "GET" ? {} : await readJson(req, pathname === "/api/import" ? 128 : pathname.startsWith("/api/suppliers") ? 16 : 8);
       if (method !== "GET") db = load();
+      const supplierImageMatch = pathname.match(/^\/api\/suppliers\/([a-f0-9]{32})\/identity\/(front|back)$/);
+      if (method === "GET" && supplierImageMatch) {
+        const supplier = find(db, "suppliers", supplierImageMatch[1]), metadata = supplier.identityImages?.[supplierImageMatch[2]];
+        if (!metadata) throw new AppError("H\u1ED3 s\u01A1 ch\u01B0a c\xF3 \u1EA3nh CCCD \u1EDF m\u1EB7t n\xE0y.", 404);
+        const { bytes } = supplierImages.read(metadata), ext = Suppliers.mimeExtensions[metadata.mimeType];
+        return send(res, 200, bytes, metadata.mimeType, { "Content-Disposition": 'inline; filename="CCCD-' + supplierImageMatch[2] + "." + ext + '"', "Cross-Origin-Resource-Policy": "same-origin" });
+      }
+      if (method === "POST" && pathname === "/api/suppliers") {
+        if (db.suppliers.length >= 1e4) throw new AppError("Danh s\xE1ch h\u1ED7 tr\u1EE3 t\u1ED1i \u0111a 10.000 nh\xE0 cung c\u1EA5p.");
+        const supplier = Suppliers.validate(v), prepared = supplierImages.prepare(v.identityImages);
+        supplier.identityImages = prepared.images;
+        supplierImages.write(prepared.pending);
+        db.suppliers.push(supplier);
+        save(db);
+        return send(res, 201, supplier);
+      }
+      const supplierMatch = pathname.match(/^\/api\/suppliers\/([a-f0-9]{32})$/);
+      if (supplierMatch) {
+        const supplier = find(db, "suppliers", supplierMatch[1]);
+        if (method === "GET") return send(res, 200, supplier);
+        checkVersion(supplier, v);
+        if (method === "PUT") {
+          const updated = Suppliers.validate(v, supplier), prepared = supplierImages.prepare(v.identityImages, supplier.identityImages ?? {});
+          updated.identityImages = prepared.images;
+          supplierImages.write(prepared.pending);
+          db.suppliers[db.suppliers.indexOf(supplier)] = updated;
+          save(db);
+          return send(res, 200, updated);
+        }
+        if (method === "DELETE") {
+          db.suppliers.splice(db.suppliers.indexOf(supplier), 1);
+          save(db);
+          return send(res, 200, { deleted: supplier.id });
+        }
+        throw new AppError("Kh\xF4ng h\u1ED7 tr\u1EE3 thao t\xE1c n\xE0y.", 405);
+      }
+      if (method === "GET" && pathname === "/api/maintenance-reminders") return send(res, 200, Maintenance.state(db.maintenancePlans));
+      if (method === "POST" && pathname === "/api/maintenance-plans") {
+        if (db.maintenancePlans.length >= 1e4) throw new AppError("Danh s\xE1ch h\u1ED7 tr\u1EE3 t\u1ED1i \u0111a 10.000 l\u1ECBch v\u1EC7 sinh.");
+        const plan = Maintenance.validate(Maintenance.resolveAddress(v, db));
+        find(db, "customers", plan.customerId);
+        db.maintenancePlans.push(plan);
+        save(db);
+        return send(res, 201, Maintenance.enrich(plan));
+      }
+      const maintenanceMatch = pathname.match(/^\/api\/maintenance-plans\/([a-f0-9]{32})(?:\/(complete))?$/);
+      if (maintenanceMatch) {
+        const plan = find(db, "maintenancePlans", maintenanceMatch[1]), action2 = maintenanceMatch[2];
+        if (method === "GET" && !action2) return send(res, 200, Maintenance.enrich(plan));
+        checkVersion(plan, v);
+        let updated;
+        if (method === "PUT" && !action2) {
+          updated = Maintenance.validate(Maintenance.resolveAddress(v, db, plan), plan);
+          find(db, "customers", updated.customerId);
+        } else if (method === "POST" && action2 === "complete") updated = Maintenance.complete(plan, v);
+        else if (method === "DELETE" && !action2) {
+          db.maintenancePlans.splice(db.maintenancePlans.indexOf(plan), 1);
+          save(db);
+          return send(res, 200, { deleted: plan.id });
+        } else throw new AppError("Kh\xF4ng h\u1ED7 tr\u1EE3 thao t\xE1c n\xE0y.", 405);
+        db.maintenancePlans[db.maintenancePlans.indexOf(plan)] = updated;
+        save(db);
+        return send(res, 200, Maintenance.enrich(updated));
+      }
+      if (method === "POST" && pathname === "/api/customers") {
+        if (db.customers.length >= 1e4) throw new AppError("Danh b\u1EA1 h\u1ED7 tr\u1EE3 t\u1ED1i \u0111a 10.000 kh\xE1ch h\xE0ng.");
+        const customer = D.validateCustomer(v);
+        db.customers.push(customer);
+        save(db);
+        return send(res, 201, customer);
+      }
+      const customerMatch = pathname.match(/^\/api\/customers\/([a-f0-9]{32})$/);
+      if (customerMatch) {
+        const customer = find(db, "customers", customerMatch[1]);
+        if (method === "GET") return send(res, 200, customer);
+        checkVersion(customer, v);
+        if (method === "PUT") {
+          const updated = D.validateCustomer(v, customer);
+          db.customers[db.customers.indexOf(customer)] = updated;
+          save(db);
+          return send(res, 200, updated);
+        }
+        if (method === "DELETE") {
+          if (db.maintenancePlans.some((p) => p.customerId === customer.id)) throw new AppError("Kh\xE1ch h\xE0ng c\xF2n l\u1ECBch v\u1EC7 sinh m\xE1y l\u1EA1nh. X\xF3a l\u1ECBch li\xEAn k\u1EBFt tr\u01B0\u1EDBc khi x\xF3a kh\xE1ch.");
+          if (db.quotes.some((q) => q.customerId === customer.id)) throw new AppError("Kh\xE1ch h\xE0ng c\xF2n b\xE1o gi\xE1 li\xEAn k\u1EBFt. B\u1ECF li\xEAn k\u1EBFt trong b\xE1o gi\xE1 tr\u01B0\u1EDBc khi x\xF3a.");
+          db.customers.splice(db.customers.indexOf(customer), 1);
+          save(db);
+          return send(res, 200, { deleted: customer.id });
+        }
+        throw new AppError("Kh\xF4ng h\u1ED7 tr\u1EE3 thao t\xE1c n\xE0y.", 405);
+      }
       if (method === "POST" && pathname === "/api/forms") {
         const name = D.text(v.name, 100);
         if (!name) throw new AppError("Nh\u1EADp t\xEAn m\u1EABu.");
@@ -63858,6 +64247,11 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
           Object.assign(q, clone(preset.content));
           for (const item of q.items) item.id = uid();
         }
+        if (v.customerId) {
+          const customer = find(db, "customers", v.customerId);
+          q.customerId = customer.id;
+          q.customer = D.cleanCustomer(customer);
+        }
         db.quotes.push(q);
         save(db);
         return send(res, 201, enrichQuote(q));
@@ -63904,7 +64298,7 @@ function createApplication({ base = BASE, dataDir = process.env.THOVIET_DATA_DIR
         result = { ...record, scope: D.defaultScope(q, template(q.templateId, "quote")), serviceName: q.subject || "D\u1ECBch v\u1EE5 k\u1EF9 thu\u1EADt", quoteFingerprint: D.signature(q), quoteNumber: q.number, warrantyText: q.warrantyText || record.warrantyText, version: record.version + 1, updatedAt: now() };
         db.contracts[db.contracts.indexOf(record)] = result;
       } else if (method === "PUT" && !action) {
-        result = kind === "quotes" ? D.validateQuote(v, template(record.templateId, "quote"), record) : kind === "contracts" ? D.validateContract(v, record) : D.validateReport(v, record, db);
+        result = kind === "quotes" ? checkCustomerLink(db, D.validateQuote(v, template(record.templateId, "quote"), record)) : kind === "contracts" ? D.validateContract(v, record) : D.validateReport(v, record, db);
         unique(db, kind, result);
         db[kind][db[kind].indexOf(record)] = result;
       } else if (method === "DELETE" && !action) {

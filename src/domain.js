@@ -71,11 +71,54 @@ function calculate(q, t, requireTax = false) {
 }
 const customerKeys = ['name','address','phone','email','contactName','taxId','representative','role','bankAccount','bankName'];
 function cleanCustomer(value) { const c = object(value); return Object.fromEntries(customerKeys.map(k => [k, text(c[k] ?? '', k === 'address' ? 600 : 180)])); }
+const customerDocumentTypes=['contract','acceptance','payment','advance','competitiveQuotes'];
+function customerDetails(value,original=null) {
+  const v=object(value),customer=cleanCustomer(v);
+  function list(key,fallback,keys,requiredKey,label){
+    const values=v[key]===undefined?fallback:v[key];
+    if(!Array.isArray(values)||values.length>30)throw new AppError(label+' cần là danh sách, tối đa 30 dòng.');
+    return values.map(value=>{
+      const row=object(value),result=Object.fromEntries(keys.map(k=>[k,text(row[k]??'',180)]));
+      if(!result[requiredKey])throw new AppError('Nhập '+(key==='bankAccounts'?'số tài khoản ngân hàng.':'họ tên người đại diện.'));
+      return result;
+    });
+  }
+  const bankAccounts=list('bankAccounts',customer.bankAccount?[{accountNumber:customer.bankAccount,bankName:customer.bankName,holderName:''}]:[],['accountNumber','bankName','holderName'],'accountNumber','Tài khoản ngân hàng');
+  const representatives=list('representatives',customer.representative?[{name:customer.representative,role:customer.role}]:[],['name','role'],'name','Người đại diện');
+  const siteValues=v.workSites===undefined?(original?.workSites??[]):v.workSites,siteIds=new Set();
+  if(!Array.isArray(siteValues)||siteValues.length>30)throw new AppError('Địa chỉ thi công cần là danh sách, tối đa 30 địa điểm.');
+  const workSites=siteValues.map(value=>{
+    const row=object(value),site={id:text(row.id||uid(),32),name:text(row.name??'',180),address:text(row.address??'',1000),contactName:text(row.contactName??'',180),phone:text(row.phone??'',180)};
+    if(!/^[a-f0-9]{32}$/.test(site.id)||siteIds.has(site.id))throw new AppError('Mã địa điểm thi công không hợp lệ hoặc bị trùng.');
+    if(!site.address)throw new AppError('Nhập địa chỉ thi công hoặc xóa dòng địa điểm còn trống.');
+    siteIds.add(site.id);return site;
+  });
+  function selection(key,values){const index=v[key]??0;if(!Number.isInteger(index)||index<0||(values.length?index>=values.length:index!==0))throw new AppError('Lựa chọn mặc định không hợp lệ.');return index;}
+  const defaultBankAccount=selection('defaultBankAccount',bankAccounts),defaultRepresentative=selection('defaultRepresentative',representatives);
+  const requiredDocuments=v.requiredDocuments??[];
+  if(!Array.isArray(requiredDocuments)||requiredDocuments.length>customerDocumentTypes.length||new Set(requiredDocuments).size!==requiredDocuments.length||requiredDocuments.some(k=>!customerDocumentTypes.includes(k)))throw new AppError('Loại hồ sơ khách hàng yêu cầu không hợp lệ.');
+  const notes=object(v.documentNotes??{});
+  const documentNotes=Object.fromEntries(customerDocumentTypes.map(k=>[k,text(notes[k]??'',1000)]));
+  return {bankAccounts,representatives,workSites,defaultBankAccount,defaultRepresentative,requiredDocuments:clone(requiredDocuments),documentNotes};
+}
+function validateCustomer(value, original = null) {
+  const v=object(value), customer=cleanCustomer(v);
+  if(!customer.name)throw new AppError('Nhập tên khách hàng quen.');
+  const details=customerDetails(v,original),bank=details.bankAccounts[details.defaultBankAccount],representative=details.representatives[details.defaultRepresentative];
+  // Flat fields keep the selected defaults compatible with existing document templates.
+  customer.bankAccount=bank?.accountNumber||(v.bankAccounts===undefined?customer.bankAccount:'');
+  customer.bankName=bank?.bankName||(v.bankAccounts===undefined?customer.bankName:'');
+  customer.representative=representative?.name||(v.representatives===undefined?customer.representative:'');
+  customer.role=representative?.role||(v.representatives===undefined?customer.role:'');
+  return {...customer,...details,id:original?.id||uid(),version:original?original.version+1:1,notes:text(v.notes??'',3000),createdAt:original?.createdAt||now(),updatedAt:now()};
+}
 function newQuote(t, numberValue) { return { id: uid(), version: 1, number: numberValue, templateId: t.id, date: today(), subject: t.subject || '', status: 'draft', customer: Object.fromEntries(customerKeys.map(k => [k,''])), sender: clone(t.sender), vatRate: String(t.vatRate), selectedGroup: t.groups[0].id, groups: Object.fromEntries(t.groups.map(g => [g.id,g.label])), items: t.items.map(i => ({ ...clone(i), id: uid(), quantity: decimalString(i.quantity), unitPrice: decimalString(i.unitPrice) })), notes: clone(t.notes), warrantyText: t.warrantyText || '', createdAt: now(), updatedAt: now() }; }
 function validateQuote(value, t, original = null) {
   const v = object(value), groupIds = t.groups.map(g => g.id);
   const q = { id: original?.id || text(v.id,40), templateId: t.id, number: text(v.number,80), date: validDate(v.date), subject: text(v.subject,180), status: v.status || 'draft', customer: cleanCustomer(v.customer), sender: Object.fromEntries(['name','role','email','phone'].map(k => [k,text(object(v.sender)[k],180)])), vatRate: decimalString(number(v.vatRate, 'VAT','100')), selectedGroup: v.selectedGroup || groupIds[0], groups: Object.fromEntries(t.groups.map(g => [g.id,text(object(v.groups)[g.id] ?? g.label,200)])), notes: [], warrantyText: text(v.warrantyText,1000), createdAt: original?.createdAt || now(), updatedAt: now(), version: original ? original.version+1 : 1 };
   if (!q.number) throw new AppError('Chưa nhập số báo giá.');
+  q.customerId=text(v.customerId??'',32);
+  if(q.customerId&&!/^[a-f0-9]{32}$/.test(q.customerId))throw new AppError('Mã khách hàng không hợp lệ.');
   if (!['draft','sent','accepted','cancelled'].includes(q.status) || !groupIds.includes(q.selectedGroup)) throw new AppError('Trạng thái hoặc phương án không hợp lệ.');
   if (!Array.isArray(v.items) || v.items.length < 1 || v.items.length > t.capacity) throw new AppError(`Báo giá cần 1–${t.capacity} hạng mục.`);
   const seen = new Set();
@@ -139,4 +182,4 @@ function validateReport(value,original,db) {
   r.version=original.version+1;r.updatedAt=now();calculateReport(r);if(r.status==='finalized')requireReportExport(r);return r;
 }
 function requireReportExport(r) { if(!r.reporter||!r.jobs.length)throw new AppError('Nhập người lập và ít nhất một công việc trước khi xuất báo cáo.');for(const j of r.jobs)if(!j.site||!j.technicians||!j.workDone)throw new AppError('Mỗi công việc cần tên công trình, thợ phụ trách và nội dung thực hiện.'); }
-module.exports={AppError,Decimal,clone,now,today,uid,text,object,number,integer,decimalString,money,validDate,signature,calculate,customerKeys,newQuote,validateQuote,requireQuoteExport,defaultScope,newContract,validateContract,requireContractExport,numberWords,jobStatuses,newReport,cleanJob,calculateReport,validateReport,requireReportExport};
+module.exports={AppError,Decimal,clone,now,today,uid,text,object,number,integer,decimalString,money,validDate,signature,calculate,customerKeys,cleanCustomer,validateCustomer,newQuote,validateQuote,requireQuoteExport,defaultScope,newContract,validateContract,requireContractExport,numberWords,jobStatuses,newReport,cleanJob,calculateReport,validateReport,requireReportExport};

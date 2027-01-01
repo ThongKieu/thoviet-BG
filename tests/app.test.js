@@ -161,7 +161,7 @@ test('Lọc và phân trang 1.200 hồ sơ, giữ bộ lọc khi đổi màn hì
   const vm=require('node:vm'),elements={};
   const document={addEventListener(){},querySelectorAll(){return [];},getElementById(id){return elements[id]??={addEventListener(){}};}};
   const context=vm.createContext({document,window:{addEventListener(){}},assert,templates:Object.values(T)});
-  const code=fs.readFileSync(path.join(BASE,'public/app.js'),'utf8').replace(/^import .*$/m,'').replace(/start\(\);\s*$/,'');
+  const code=fs.readFileSync(path.join(BASE,'public/app.js'),'utf8').replace(/^import .*$/gm,'').replace(/start\(\);\s*$/,'');
   vm.runInContext(code+`
     state={templates,wordTags:['so_hd'],presets:[],quotes:Array.from({length:1200},(_,i)=>({
       id:String(i),date:i%2?'2026-01-01':'2025-12-10',status:i%3?'draft':'accepted',
@@ -180,4 +180,69 @@ test('Lọc và phân trang 1.200 hồ sơ, giữ bộ lọc khi đổi màn hì
     filters.month='';filters.from='2025-12-10';filters.to='2025-12-10';
     assert.ok(filteredRecords().every(r=>r.date==='2025-12-10'));
   `,context);
+});
+test('Danh bạ tìm không dấu, lịch sử tách khách trùng tên và nội dung khách được hiển thị an toàn',()=>{
+  const vm=require('node:vm'),context=vm.createContext({assert});
+  const code=fs.readFileSync(path.join(BASE,'public/customers.js'),'utf8').replace(/^export /gm,'');
+  vm.runInContext(code+`
+    const customers=[{id:'a',name:'Nguyễn Ánh',phone:'0901',address:'<script>địa chỉ</script>',notes:'<img src=x>'},{id:'b',name:'Nguyễn Ánh',phone:'0902'}];
+    const state={customers,quotes:[{id:'q1',customerId:'a',number:'BG-1',date:'2026-12-01',updatedAt:'',subject:'Sửa chữa',status:'sent',calculation:{total:100}},{id:'q2',customerId:'a',number:'BG-2',date:'2026-12-02',updatedAt:'',subject:'Bảo trì',status:'cancelled',calculation:{total:200}},{id:'q3',customerId:'b',number:'BG-3',date:'2026-12-03',updatedAt:'',subject:'Khác',status:'draft',calculation:{total:300}}]};
+    const results=rows(state,'nguyen anh 0901',()=> '');
+    assert.ok(results.includes('data-id="a"'));assert.ok(!results.includes('data-id="b"'));
+    assert.ok(results.includes('&lt;script&gt;'));assert.ok(!results.includes('<script>'));
+    const history=detail(state,'a',()=> '',()=> '');
+    assert.ok(history.includes('BG-1'));assert.ok(history.includes('BG-2'));assert.ok(!history.includes('BG-3'));
+    assert.ok(history.indexOf('BG-2')<history.indexOf('BG-1'));
+    assert.ok(history.includes(money(100)));assert.ok(history.includes('&lt;img src=x&gt;'));
+    assert.ok(picker(state,{customerId:'b'}).includes('value="b" selected'));
+    assert.ok(form(customers[0]).includes('name="notes"'));
+  `,context);
+});
+test('Form khách quen giữ nhiều dòng, lựa chọn mặc định và ghi chú của từng loại hồ sơ',()=>{
+  const vm=require('node:vm');
+  const row=(values,checked)=>({querySelectorAll:()=>Object.entries(values).map(([rowKey,value])=>({dataset:{rowKey},value})),querySelector:()=>({checked})});
+  const bankRows=[row({accountNumber:'0001',bankName:'A',holderName:'Chủ A'},false),row({accountNumber:'0002',bankName:'B',holderName:'Chủ B'},true)];
+  const repRows=[row({name:'Người A',role:'Giám đốc'},true),row({name:'Người B',role:'Kế toán'},false)];
+  const fakeForm={querySelectorAll(selector){if(selector.includes('bankAccounts'))return bankRows;if(selector.includes('representatives'))return repRows;if(selector.includes('workSites'))return [];return [{dataset:{documentNote:'competitiveQuotes'},value:'Cần hai báo giá khác'}];}};
+  class FormDataStub{get(key){return ({name:'Khách A',address:'TP. HCM',notes:'Ghi chú'})[key]||'';}getAll(){return ['contract','competitiveQuotes'];}}
+  const context=vm.createContext({assert,FormData:FormDataStub,fakeForm});
+  const code=fs.readFileSync(path.join(BASE,'public/customers.js'),'utf8').replace(/^export /gm,'');
+  vm.runInContext(code+`
+    const profile=readForm(fakeForm);
+    assert.equal(profile.bankAccounts.length,2);assert.equal(profile.representatives.length,2);
+    assert.equal(profile.bankAccounts[1].accountNumber,'0002');
+    assert.equal(profile.defaultBankAccount,1);assert.equal(profile.defaultRepresentative,0);
+    assert.equal(profile.requiredDocuments.length,2);assert.equal(profile.documentNotes.competitiveQuotes,'Cần hai báo giá khác');
+    const html=form({...profile,id:'customer-a'});
+    assert.equal((html.match(/data-customer-row="bankAccounts"/g)||[]).length,2);
+    assert.equal((html.match(/data-customer-row="representatives"/g)||[]).length,2);
+    assert.ok(html.includes('name="defaultBankAccount" checked'));
+    assert.ok(html.includes('value="competitiveQuotes" checked'));
+    for(const label of ['Biên bản nghiệm thu','Đề nghị thanh toán','Đề nghị tạm ứng'])assert.ok(html.includes(label));
+    assert.ok(profileDetails(profile).includes('Cần hai báo giá khác'));
+    const legacy=form({representative:'Đại diện cũ',role:'Chức vụ cũ',bankAccount:'0000',bankName:'Ngân hàng cũ'});
+    assert.ok(legacy.includes('value="Đại diện cũ"'));assert.ok(legacy.includes('value="0000"'));
+    const state={customers:[{...profile,id:'customer-a'}],quotes:[{id:'quote-a',customerId:'customer-a'}]};
+    const choices=documentChoices(state,{quoteId:'quote-a',customer:{representative:'Người B',role:'Kế toán',bankAccount:'0001',bankName:'A'}});
+    assert.ok(choices.includes('value="1" selected>Người B'));
+    assert.ok(choices.includes('value="0" selected>0001'));
+    const changed=documentChoices(state,{customerId:'customer-a',customer:{representative:'Người ngoài danh sách'}});
+    assert.ok(changed.includes('value="" selected>Giữ thông tin đang nhập'));
+  `,context);
+});
+
+test('Chọn đại diện và tài khoản cho hồ sơ chỉ thay các trường tương ứng',async()=>{
+  const vm=require('node:vm'),handlers={},elements={};
+  const document={addEventListener(type,handler){handlers[type]=handler;},querySelectorAll(){return [];},getElementById(id){return elements[id]??={addEventListener(){}};}};
+  const profile={id:'customer-a',bankAccounts:[{accountNumber:'001',bankName:'A'},{accountNumber:'002',bankName:'B'}],representatives:[{name:'Người A',role:'Giám đốc'},{name:'Người B',role:'Phó giám đốc'}]};
+  const context=vm.createContext({document,window:{addEventListener(){}},assert,profile,handlers,Customers:{profileLists:c=>c}});
+  const code=fs.readFileSync(path.join(BASE,'public/app.js'),'utf8').replace(/^import .*$/gm,'').replace(/start\(\);\s*$/,'');
+  vm.runInContext(code+`
+    state={customers:[profile]};currentKind='contracts';current={customer:{name:'Công ty cũ',address:'Công trình riêng'}};
+    let edits=0;markDirty=()=>{edits++;};renderEditor=()=>{};
+  `,context);
+  await vm.runInContext(`handlers.change({target:{dataset:{customerChoice:'representatives',customerId:'customer-a'},value:'1'}})`,context);
+  await vm.runInContext(`handlers.change({target:{dataset:{customerChoice:'bankAccounts',customerId:'customer-a'},value:'1'}})`,context);
+  await vm.runInContext(`handlers.change({target:{dataset:{customerChoice:'representatives',customerId:'customer-a'},value:''}})`,context);
+  vm.runInContext(`assert.equal(current.customer.name,'Công ty cũ');assert.equal(current.customer.address,'Công trình riêng');assert.equal(current.customer.representative,'Người B');assert.equal(current.customer.role,'Phó giám đốc');assert.equal(current.customer.bankAccount,'002');assert.equal(current.customer.bankName,'B');assert.equal(edits,2);`,context);
 });
